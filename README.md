@@ -7,8 +7,9 @@ Práctica individual de Desarrollo de Aplicaciones Web. El proyecto reúne dos a
 - [x] Base de Django REST Framework y catálogo de libros de Biblioteca.
 - [x] Usuarios, préstamos y devoluciones de Biblioteca, con sus datos de prueba.
 - [x] Catálogo inicial de TecnoMarket, inventario y permisos de vendedores.
-- [ ] Carrito, checkout, órdenes y reseñas de TecnoMarket, con sus datos de prueba.
-- [ ] Pruebas integrales, colección Postman, evidencias e informe técnico.
+- [x] Carrito, checkout, órdenes y reseñas de TecnoMarket, con sus datos de prueba.
+- [x] Colección de Postman para demostrar los dos casos.
+- [ ] Informe técnico con capturas y reflexión individual.
 
 ## Ejecutar en Windows
 
@@ -23,7 +24,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe manage.py runserver
 ```
 
-El comando `populate_data` crea 50 libros, 10 lectores, 30 préstamos, 100 productos, y los grupos `Bibliotecarios` y `Vendedores`. Las cuentas de muestra empiezan sin contraseña utilizable. Para probar un rol, asigna una contraseña local con `manage.py changepassword demo_bibliotecario`, `manage.py changepassword demo_lector_01` o `manage.py changepassword demo_vendedor`. El panel `http://127.0.0.1:8000/admin/` permite gestionar autores, perfiles, categorías y grupos.
+El comando `populate_data` crea 50 libros, 10 lectores y 30 préstamos para Biblioteca, y 100 productos, 20 clientes, 50 órdenes y 100 reseñas para TecnoMarket. Las cuentas de muestra empiezan sin contraseña utilizable. Para probar un rol, asigna una contraseña local con `manage.py changepassword demo_bibliotecario`, `manage.py changepassword demo_lector_01`, `manage.py changepassword demo_vendedor` o `manage.py changepassword demo_cliente_01`. El panel `http://127.0.0.1:8000/admin/` permite gestionar autores, perfiles, categorías, cupones y grupos.
 
 ## Catálogo de Biblioteca
 
@@ -87,6 +88,31 @@ El catálogo pagina de 24 en 24. Para dar de alta un producto, envía `sku`, `no
 GET /api/productos/?categoria=laptops&marca=lenovo&precio_min=2000&precio_max=2500&disponible=true&search=ideapad&ordering=-precio
 ```
 
+## Compras y reseñas de TecnoMarket
+
+| Método | Ruta | Uso |
+|---|---|---|
+| GET | `/api/carrito/` | Consultar el carrito propio |
+| POST | `/api/carrito/agregar/`, `/api/carrito/actualizar/` | Enviar `producto` y `cantidad` |
+| POST | `/api/carrito/eliminar/`, `/api/carrito/vaciar/` | Quitar un producto por su ID o vaciar el carrito |
+| POST | `/api/carrito/aplicar-cupon/` | Enviar `{"codigo":"BIENVENIDA10"}` o un código vacío para retirarlo |
+| POST | `/api/carrito/checkout/`, `/api/ordenes/` | Crear una orden con el contenido del carrito |
+| GET | `/api/ordenes/`, `/api/ordenes/{id}/` | Consultar como titular o administrador |
+| GET | `/api/ordenes/mis-ordenes/?limit=50&offset=0` | Consultar las órdenes propias |
+| PATCH | `/api/ordenes/{id}/` | Actualizar el estado como administrador o vendedor a cargo |
+| POST | `/api/ordenes/{id}/cancelar/` | Cancelar una orden pendiente como titular o administrador |
+| GET, POST | `/api/resenas/` | Listar en público o publicar como comprador verificado |
+| DELETE | `/api/resenas/{id}/` | Eliminar como autor o administrador |
+| GET | `/api/productos/{id}/resenas/` | Consultar las reseñas de un producto |
+
+Para hacer checkout, envía `{"direccion_envio":"Av. Los Andes 420, Huancayo","metodo_pago":"tarjeta"}`. Se aplican los descuentos de producto y cupón antes del IGV del 18 %. El checkout valida stock, registra los precios de compra y vacía el carrito en una transacción. Ambas rutas de compra comparten el límite de 10 solicitudes por hora por usuario.
+
+El flujo de demostración es `pendiente → pagada → enviada → entregada`. La cancelación de una orden pendiente repone stock. Cada orden tiene un estado global, por lo que las órdenes con varios vendedores las gestiona un administrador. El pago y el seguimiento se registran en la API como parte de la simulación. La publicación de reseñas exige una orden pagada, enviada o entregada.
+
+## Colección de Postman
+
+Importa [la colección de Semana 13](postman/semana13.postman_collection.json). Configura los valores locales de las variables `clave_*`, `lector_id`, `libro_id`, `producto_id` y `fecha_devolucion` antes de ejecutar las carpetas. Usa un libro y un producto con stock y un cliente que aún pueda reseñar ese producto. La carpeta **Autenticación** registra los tokens en variables del entorno local de la colección. Los ejemplos utilizan datos de demostración.
+
 ## Arquitectura
 
 ```mermaid
@@ -97,13 +123,15 @@ flowchart LR
     Biblioteca --> Prestamos["Servicio de préstamos y devoluciones"]
     Biblioteca --> ModelosBiblioteca["Autores, libros, perfiles y préstamos"]
     Prestamos --> ModelosBiblioteca
-    TecnoMarket --> ModelosTienda["Categorías y productos"]
+    TecnoMarket --> Compras["Servicio de carrito y órdenes"]
+    TecnoMarket --> ModelosTienda["Productos, carritos, órdenes y reseñas"]
+    Compras --> ModelosTienda
     ModelosBiblioteca --> SQLite
     ModelosTienda --> SQLite
     Router --> OpenAPI["Swagger y ReDoc"]
 ```
 
-SQLite y el caché en memoria se usan para el desarrollo local. La API usa nombres de campos sin tildes, como `anio` y `titulo`. El catálogo usa límites de 100 solicitudes por hora para anónimos, 1000 por hora para autenticados y 20 por minuto por cliente. Los tokens estándar de DRF se usan en este tramo y su expiración queda pendiente para la fase de seguridad.
+SQLite y el caché en memoria se usan para el desarrollo local. Se puede seleccionar una base SQLite de demostración con `DJANGO_DB_PATH`. La API usa nombres sin tildes, como `anio`, `titulo` y `resenas`. Biblioteca limita las solicitudes a 100 por hora para anónimos, 1000 por hora para autenticados y 20 por minuto por cliente. Los tokens estándar de DRF se usan en este tramo y su expiración queda pendiente para la fase de seguridad.
 
 ## Verificación
 

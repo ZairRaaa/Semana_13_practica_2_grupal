@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Categoria, Producto
+from .models import Categoria, Cupon, Producto
 
 
 @admin.register(Categoria)
@@ -15,3 +15,9 @@ class ProductoAdmin(admin.ModelAdmin):
     list_filter = ("categoria", "marca")
     search_fields = ("sku", "nombre")
     autocomplete_fields = ("categoria", "vendedor")
+
+
+@admin.register(Cupon)
+class CuponAdmin(admin.ModelAdmin):
+    list_display = ("codigo", "descuento", "activo")
+    list_filter = ("activo",)

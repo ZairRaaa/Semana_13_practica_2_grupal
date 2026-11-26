@@ -31,3 +31,7 @@ class SearchThrottle(RegistroLimite, UserRateThrottle):
         if not request.query_params.get("search", "").strip():
             return None
         return super().get_cache_key(request, view)
+
+
+class CheckoutThrottle(RegistroLimite, UserRateThrottle):
+    scope = "tienda_checkout"

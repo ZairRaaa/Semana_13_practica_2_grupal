@@ -10,8 +10,9 @@ from django.utils import timezone
 from biblioteca.models import Autor, Libro, Perfil, Prestamo
 from biblioteca.permissions import GRUPO_BIBLIOTECARIOS
 from biblioteca.services import devolver_prestamo, registrar_prestamo
-from tecnomarket.models import Categoria, Producto
+from tecnomarket.models import Categoria, Cupon, Orden, Producto, Resena
 from tecnomarket.permissions import GRUPO_VENDEDORES
+from tecnomarket.services import cambiar_estado, checkout, guardar_cantidad
 
 LIBROS = [
     ("Thomas H. Cormen", "Estadounidense", "Introducción a los algoritmos", "ingenieria", "MIT Press"),
@@ -30,7 +31,7 @@ PRODUCTOS = [
 
 
 class Command(BaseCommand):
-    help = "Crea datos de demostración para Biblioteca y el catálogo de TecnoMarket."
+    help = "Crea datos de demostración para Biblioteca y TecnoMarket."
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -95,10 +96,11 @@ class Command(BaseCommand):
                 if tipo == 0:
                     devolver_prestamo(prestamo, fecha=hoy - timedelta(days=11))
 
+        productos_compra = []
         for slug, nombre, marca, linea, precio in PRODUCTOS:
             categoria, _ = Categoria.objects.get_or_create(slug=slug, defaults={"nombre": nombre})
             for variante in range(1, 21):
-                Producto.objects.get_or_create(
+                producto, _ = Producto.objects.get_or_create(
                     sku=f"DEMO-{slug.upper()}-{variante:02}",
                     defaults={
                         "nombre": f"{linea} serie {variante:02}", "marca": marca,
@@ -109,7 +111,52 @@ class Command(BaseCommand):
                         "especificaciones": {"serie": f"{variante:02}", "garantia_meses": 12},
                     },
                 )
+                if variante % 8 >= 2:
+                    productos_compra.append(producto)
+
+        Cupon.objects.get_or_create(codigo="BIENVENIDA10", defaults={"descuento": Decimal("10")})
+        clientes = []
+        for numero in range(1, 21):
+            cliente, creado = User.objects.get_or_create(
+                username=f"demo_cliente_{numero:02}",
+                defaults={
+                    "first_name": nombres[(numero - 1) % len(nombres)],
+                    "last_name": "Flores",
+                    "email": f"cliente{numero:02}@example.test",
+                },
+            )
+            if creado:
+                cliente.set_unusable_password()
+                cliente.save(update_fields=["password"])
+            clientes.append(cliente)
+
+        for numero in range(50):
+            cliente = clientes[numero % len(clientes)]
+            direccion = f"Av. Los Andes {400 + numero}, Huancayo (demo {numero + 1:02})"
+            orden = Orden.objects.filter(usuario=cliente, direccion_envio=direccion).first()
+            if orden is None:
+                for indice in range(numero * 2, numero * 2 + 2):
+                    producto = productos_compra[indice % len(productos_compra)]
+                    guardar_cantidad(cliente, producto, 1)
+                orden = checkout(usuario=cliente, direccion_envio=direccion, metodo_pago=Orden.MetodoPago.TARJETA)
+                orden = cambiar_estado(orden.pk, Orden.Estado.PAGADA, vendedor)
+                if numero % 3:
+                    orden = cambiar_estado(orden.pk, Orden.Estado.ENVIADA, vendedor)
+                if numero % 3 == 2:
+                    orden = cambiar_estado(orden.pk, Orden.Estado.ENTREGADA, vendedor)
+            for item in orden.items.all():
+                calificacion = 3 + (numero + item.producto_id) % 3
+                titulo, comentario = {
+                    3: ("Cumple lo básico", "El producto funciona correctamente. El embalaje podría mejorar."),
+                    4: ("Buena compra", "Llegó completo y coincide con la ficha técnica."),
+                    5: ("Muy buen producto", "Llegó a tiempo y el rendimiento coincide con lo esperado."),
+                }[calificacion]
+                Resena.objects.get_or_create(
+                    usuario=cliente, producto_id=item.producto_id,
+                    defaults={"calificacion": calificacion, "titulo": titulo, "comentario": comentario},
+                )
 
         self.stdout.write(self.style.SUCCESS(
-            "Datos disponibles: 50 libros, 10 lectores, 30 préstamos y 100 productos de demostración."
+            "Biblioteca: 50 libros, 10 lectores, 30 préstamos. "
+            "TecnoMarket: 100 productos, 20 clientes, 50 órdenes, 100 reseñas."
         ))

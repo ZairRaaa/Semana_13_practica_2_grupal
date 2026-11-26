@@ -8,7 +8,7 @@ from rest_framework.routers import DefaultRouter
 from biblioteca.serializers import TokenSerializer
 from biblioteca.throttling import BibliotecaAnonThrottle, BibliotecaBurstThrottle
 from biblioteca.views import LibroViewSet, PrestamoViewSet, UsuarioViewSet
-from tecnomarket.views import ProductoViewSet, VendedorViewSet
+from tecnomarket.views import CarritoViewSet, OrdenViewSet, ProductoViewSet, ResenaViewSet, VendedorViewSet
 
 
 class SolicitarTokenView(ObtainAuthToken):
@@ -25,6 +25,9 @@ router.register("prestamos", PrestamoViewSet)
 router.register("usuarios", UsuarioViewSet, basename="usuario")
 router.register("productos", ProductoViewSet)
 router.register("vendedores", VendedorViewSet, basename="vendedor")
+router.register("carrito", CarritoViewSet, basename="carrito")
+router.register("ordenes", OrdenViewSet)
+router.register("resenas", ResenaViewSet)
 
 urlpatterns = [
     path("admin/", admin.site.urls),

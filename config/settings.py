@@ -60,7 +60,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": os.environ.get("DJANGO_DB_PATH", BASE_DIR / "db.sqlite3"),
         "OPTIONS": {"transaction_mode": "IMMEDIATE"},
     },
 }
@@ -96,6 +96,7 @@ REST_FRAMEWORK = {
         "tienda_anon": "60/hour",
         "tienda_user": "2000/hour",
         "tienda_search": "100/hour",
+        "tienda_checkout": "10/hour",
     },
 }
 
