@@ -1,0 +1,5 @@
+Django>=5.2,<5.3
+djangorestframework>=3.16,<4
+django-filter>=25.1,<27
+django-cors-headers>=4.7,<5
+drf-spectacular[sidecar]>=0.28,<1
