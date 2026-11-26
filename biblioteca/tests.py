@@ -120,6 +120,28 @@ class CatalogoTests(APITestCase):
         self.assertEqual(respuesta.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         self.assertIn("Retry-After", respuesta)
 
+    def test_token_vencido_se_rechaza_y_se_renueva_con_credenciales(self):
+        self.autenticar(self.estudiante)
+        token = Token.objects.get(user=self.estudiante)
+        Token.objects.filter(pk=token.pk).update(created=timezone.now() - timedelta(hours=25))
+        perfil = reverse("usuario-perfil")
+        self.assertEqual(self.client.get(perfil).status_code, status.HTTP_401_UNAUTHORIZED)
+
+        credenciales = {"username": self.estudiante.username, "password": "clave-local-prueba"}
+        with self.assertLogs("api.auditoria", level="INFO") as registros:
+            with self.captureOnCommitCallbacks(execute=True):
+                respuesta = self.client.post(reverse("api-token"), credenciales)
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        self.assertNotEqual(respuesta.data["token"], token.key)
+        self.assertIn("expira_en", respuesta.data)
+        self.assertEqual(respuesta["Cache-Control"], "no-store")
+        self.assertFalse(Token.objects.filter(pk=token.pk).exists())
+        self.assertIn("evento=token.autenticado", registros.output[0])
+        self.assertNotIn(respuesta.data["token"], registros.output[0])
+
+        misma_sesion = self.client.post(reverse("api-token"), credenciales)
+        self.assertEqual(misma_sesion.data["token"], respuesta.data["token"])
+
 
 class PrestamosTests(APITestCase):
     @classmethod

@@ -11,6 +11,8 @@ from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
+from config.auditoria import registrar_evento
+
 from .filters import LibroFilter
 from .models import Libro, Perfil, Prestamo
 from .permissions import IsOwnerOrReadOnly, PermisoCatalogo, PuedeCrearPrestamo
@@ -118,12 +120,14 @@ class PrestamoViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
         datos = CrearPrestamoSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
         prestamo = registrar_prestamo(**datos.validated_data)
+        registrar_evento("prestamo.registrado", actor_id=request.user.pk, recurso_id=prestamo.pk)
         return Response(self.get_serializer(prestamo).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(request=None, responses=PrestamoSerializer)
     @action(detail=True, methods=["post"])
     def devolver(self, request, pk=None):
         prestamo = devolver_prestamo(self.get_object())
+        registrar_evento("prestamo.devolucion_solicitada", actor_id=request.user.pk, recurso_id=prestamo.pk)
         return Response(self.get_serializer(prestamo).data)
 
     @extend_schema(responses=PrestamoSerializer(many=True))

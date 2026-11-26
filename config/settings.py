@@ -10,6 +10,7 @@ SECRET_KEY = (
     else os.environ["DJANGO_SECRET_KEY"]
 )
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+DRF_TOKEN_TTL_HOURS = int(os.environ.get("DRF_TOKEN_TTL_HOURS", "24"))
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -78,11 +79,12 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.TokenAuthentication",
+        "config.authentication.TokenConExpiracion",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
@@ -118,3 +120,22 @@ CORS_ALLOWED_ORIGINS = [
 ]
 CORS_ALLOW_CREDENTIALS = True
 CORS_URLS_REGEX = r"^/api/"
+
+SECURE_SSL_REDIRECT = not DEBUG
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_HSTS_SECONDS = 0 if DEBUG else 31536000
+if os.environ.get("DJANGO_TRUST_HTTPS_PROXY") == "1":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"auditoria": {"format": "{asctime} {levelname} {message}", "style": "{"}},
+    "handlers": {
+        "auditoria": {"class": "logging.StreamHandler", "formatter": "auditoria", "level": "INFO"}
+    },
+    "loggers": {
+        "api.auditoria": {"handlers": ["auditoria"], "level": "INFO", "propagate": False}
+    },
+}

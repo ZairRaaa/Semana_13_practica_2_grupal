@@ -35,6 +35,7 @@ class LibroSerializer(serializers.ModelSerializer):
 
 class TokenSerializer(serializers.Serializer):
     token = serializers.CharField()
+    expira_en = serializers.DateTimeField()
 
 
 class PrestamoSerializer(serializers.ModelSerializer):

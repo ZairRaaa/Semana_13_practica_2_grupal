@@ -12,6 +12,8 @@ from rest_framework.pagination import LimitOffsetPagination, PageNumberPaginatio
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from config.auditoria import registrar_evento
+
 from .filters import ProductoFilter
 from .models import Carrito, Cupon, ItemOrden, Orden, Producto, Resena
 from .permissions import EsCompradorVerificado, IsOwnerOrReadOnly, PuedeVender, es_vendedor
@@ -187,6 +189,7 @@ def crear_orden_desde_carrito(request):
     datos = CheckoutSerializer(data=request.data)
     datos.is_valid(raise_exception=True)
     orden = checkout(usuario=request.user, **datos.validated_data)
+    registrar_evento("orden.creada", actor_id=request.user.pk, recurso_id=orden.pk)
     return Response(OrdenSerializer(orden).data, status=status.HTTP_201_CREATED)
 
 
@@ -227,12 +230,14 @@ class OrdenViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
         datos = EstadoOrdenSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
         orden = cambiar_estado(orden.pk, datos.validated_data["estado"], request.user)
+        registrar_evento(f"orden.{orden.estado}", actor_id=request.user.pk, recurso_id=orden.pk)
         return Response(self.get_serializer(orden).data)
 
     @extend_schema(request=None, responses=OrdenSerializer)
     @action(detail=True, methods=["post"])
     def cancelar(self, request, pk=None):
         orden = cancelar_orden(self.get_object().pk)
+        registrar_evento("orden.cancelada", actor_id=request.user.pk, recurso_id=orden.pk)
         return Response(self.get_serializer(orden).data)
 
     @extend_schema(responses=OrdenSerializer(many=True))
@@ -273,4 +278,5 @@ class ResenaViewSet(mixins.ListModelMixin, mixins.DestroyModelMixin, viewsets.Ge
         )
         if not creada:
             raise ValidationError({"producto": "Ya publicaste una reseña para este producto."})
+        registrar_evento("resena.creada", actor_id=request.user.pk, recurso_id=resena.pk)
         return Response(self.get_serializer(resena).data, status=status.HTTP_201_CREATED)

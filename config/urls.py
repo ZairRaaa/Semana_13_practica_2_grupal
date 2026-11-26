@@ -3,20 +3,30 @@ from django.urls import include, path
 from drf_spectacular.utils import extend_schema
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 from rest_framework.authtoken.views import ObtainAuthToken
+from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
 
 from biblioteca.serializers import TokenSerializer
 from biblioteca.throttling import BibliotecaAnonThrottle, BibliotecaBurstThrottle
 from biblioteca.views import LibroViewSet, PrestamoViewSet, UsuarioViewSet
+from config.authentication import emitir_token, vencimiento
+from config.auditoria import registrar_evento
 from tecnomarket.views import CarritoViewSet, OrdenViewSet, ProductoViewSet, ResenaViewSet, VendedorViewSet
 
 
 class SolicitarTokenView(ObtainAuthToken):
+    authentication_classes = []
     throttle_classes = [BibliotecaAnonThrottle, BibliotecaBurstThrottle]
 
     @extend_schema(request=ObtainAuthToken.serializer_class, responses=TokenSerializer)
     def post(self, request, *args, **kwargs):
-        return super().post(request, *args, **kwargs)
+        serializer = self.serializer_class(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        usuario = serializer.validated_data["user"]
+        token = emitir_token(usuario)
+        registrar_evento("token.autenticado", actor_id=usuario.pk, recurso_id=usuario.pk)
+        datos = TokenSerializer({"token": token.key, "expira_en": vencimiento(token)}).data
+        return Response(datos, headers={"Cache-Control": "no-store"})
 
 
 router = DefaultRouter()

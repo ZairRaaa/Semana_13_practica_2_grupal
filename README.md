@@ -9,7 +9,8 @@ Práctica individual de Desarrollo de Aplicaciones Web. El proyecto reúne dos a
 - [x] Catálogo inicial de TecnoMarket, inventario y permisos de vendedores.
 - [x] Carrito, checkout, órdenes y reseñas de TecnoMarket, con sus datos de prueba.
 - [x] Colección de Postman para demostrar los dos casos.
-- [ ] Informe técnico con capturas y reflexión individual.
+- [x] Expiración de tokens, auditoría y verificación automatizada con GitHub Actions.
+- [x] Informe técnico con 14 capturas horizontales y reflexión individual, preparado para la entrega académica.
 
 ## Ejecutar en Windows
 
@@ -131,7 +132,15 @@ flowchart LR
     Router --> OpenAPI["Swagger y ReDoc"]
 ```
 
-SQLite y el caché en memoria se usan para el desarrollo local. Se puede seleccionar una base SQLite de demostración con `DJANGO_DB_PATH`. La API usa nombres sin tildes, como `anio`, `titulo` y `resenas`. Biblioteca limita las solicitudes a 100 por hora para anónimos, 1000 por hora para autenticados y 20 por minuto por cliente. Los tokens estándar de DRF se usan en este tramo y su expiración queda pendiente para la fase de seguridad.
+SQLite y el caché en memoria se usan para el desarrollo local. Se puede seleccionar una base SQLite de demostración con `DJANGO_DB_PATH`. La API usa nombres sin tildes, como `anio`, `titulo` y `resenas`. Biblioteca limita las solicitudes a 100 por hora para anónimos, 1000 por hora para autenticados y 20 por minuto por cliente.
+
+## Seguridad y despliegue
+
+- `POST /api/token/` devuelve el token y `expira_en`. La vigencia predeterminada es de 24 horas y se configura con `DRF_TOKEN_TTL_HOURS`. Ante un `401` por vencimiento, vuelve a autenticarte con usuario y contraseña.
+- La autenticación con token usa la cabecera `Authorization`. La autenticación de sesión mantiene la protección CSRF en el panel de administración y en las solicitudes autenticadas por sesión.
+- El registro de auditoría emite el evento, el identificador del actor y el identificador del recurso. Se registran la emisión de tokens, los préstamos y devoluciones, los cambios de órdenes y la publicación de reseñas.
+- Para habilitar las opciones de producción, configura `DJANGO_DEBUG=0`, un `DJANGO_SECRET_KEY` privado y los hosts autorizados en `DJANGO_ALLOWED_HOSTS`. Django activa redirección a HTTPS, HSTS y cookies seguras. Si el HTTPS termina en un proxy que elimina y reescribe `X-Forwarded-Proto`, configura `DJANGO_TRUST_HTTPS_PROXY=1`. Ejecuta `python manage.py collectstatic` y sirve el directorio `staticfiles` desde el servidor web.
+- La validación de capacidad se hizo en local. Las metas de concurrencia y disponibilidad requieren una infraestructura de producción y pruebas de carga.
 
 ## Verificación
 
@@ -140,3 +149,5 @@ SQLite y el caché en memoria se usan para el desarrollo local. Se puede selecci
 .\.venv\Scripts\python.exe manage.py test
 .\.venv\Scripts\python.exe manage.py spectacular --validate --fail-on-warn
 ```
+
+GitHub Actions ejecuta las comprobaciones de Django, valida migraciones y OpenAPI, y exige un mínimo de 81 % de cobertura del código de aplicación. El flujo de trabajo está en [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
